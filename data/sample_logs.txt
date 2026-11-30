@@ -1,0 +1,9 @@
+Nov 30 10:00:01 server sshd: Failed password for user=admin from 185.22.10.8
+Nov 30 10:00:02 server sshd: Failed password for user=admin from 185.22.10.8
+Nov 30 10:00:03 server sshd: Failed password for user=admin from 185.22.10.8
+Nov 30 10:00:04 server sshd: Failed password for user=admin from 185.22.10.8
+Nov 30 10:00:05 server sshd: Failed password for user=admin from 185.22.10.8
+192.0.2.44 - - [30/Nov/2026:10:10:10 +0000] "GET /search?q=1%27%20UNION%20SELECT%20password HTTP/1.1" 200
+198.51.100.23 - - [30/Nov/2026:10:11:10 +0000] "GET /../../etc/passwd HTTP/1.1" 404
+Nov 30 10:15:00 server sshd: Accepted password for user=analyst from 203.0.113.5
+203.0.113.9 - - [30/Nov/2026:10:18:10 +0000] "GET / HTTP/1.1" 200 sqlmap
