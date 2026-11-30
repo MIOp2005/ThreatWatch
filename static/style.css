@@ -88,3 +88,21 @@ footer{text-align:center;color:#788174;font-size:10px;padding:22px 0 5px}
 .incident-details-section ul{margin:0;padding-left:18px}
 .incident-details-section pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#274245;color:#e5dfc2;border-radius:7px;padding:12px;font:11px/1.6 monospace;max-height:180px;overflow:auto}
 @media(max-width:700px){.incident-details-modal{padding:10px}.incident-details-card{padding:16px}.incident-details-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Live monitoring and attack timeline */
+.monitor-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-bottom:17px}
+.timeline-chart-wrap{height:205px;position:relative}
+.timeline-note{font-size:9px;color:var(--muted);margin-top:8px}
+.monitor-state{font-size:8px;letter-spacing:.7px;color:var(--deep);font-weight:700;white-space:nowrap}
+.monitor-state i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#66856c;margin-right:5px;box-shadow:0 0 0 3px rgba(102,133,108,.14)}
+.live-feed{display:flex;flex-direction:column}
+.feed-item{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #d8d0ad;min-width:0}
+.feed-item:last-child{border-bottom:0}
+.feed-severity{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#557d72}
+.feed-high,.feed-critical{background:#a94d48}
+.feed-medium{background:#b8793f}
+.feed-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.feed-copy strong{font-size:10px;color:var(--deep)}
+.feed-copy span{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed-level{font-size:8px;font-weight:700;color:var(--muted)}
+@media(max-width:1000px){.monitor-grid{grid-template-columns:1fr}}
