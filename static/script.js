@@ -1,9 +1,11 @@
 let severityChart, typeChart;
+let eventSource = "All";
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 
 async function refreshDashboard() {
-  const response = await fetch("/api/dashboard");
+  const query = eventSource === "All" ? "" : "?source=" + encodeURIComponent(eventSource);
+  const response = await fetch("/api/dashboard" + query);
   const data = await response.json();
   const stats = data.stats;
   $("totalEvents").textContent = stats.total;
@@ -36,7 +38,7 @@ function renderCharts(stats) {
 function renderEvents(events) {
   const body = $("eventRows");
   if (!events.length) {
-    body.innerHTML = '<tr><td colspan="6" class="empty">No events yet. Upload logs or load demo events.</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="empty">No events in this view. Upload a .txt or .log file to detect real events.</td></tr>';
     return;
   }
   body.innerHTML = events.map(event => {
@@ -47,6 +49,7 @@ function renderEvents(events) {
       <td>${escapeHtml(event.source_ip)}</td>
       <td>${time}</td>
       <td><span class="severity ${severityClass}">${escapeHtml(event.severity)}</span></td>
+      <td>${escapeHtml(event.source || "Uploaded")}</td>
       <td><select class="status-select" data-id="${event.id}" aria-label="Incident status">
         ${["Open","Investigating","Resolved"].map(s => `<option ${event.status===s?"selected":""}>${s}</option>`).join("")}
       </select></td>
@@ -72,12 +75,34 @@ $("uploadForm").addEventListener("submit", async event => {
   const response = await fetch("/api/upload", {method:"POST", body:form});
   const result = await response.json();
   $("uploadMessage").textContent = result.message || result.error;
-  if (response.ok) { $("uploadForm").reset(); $("fileName").textContent = "Choose a .txt or .log file"; refreshDashboard(); }
+  if (response.ok) {
+    eventSource = "Uploaded";
+    $("uploadForm").reset();
+    $("fileName").textContent = "Choose a .txt or .log file";
+    refreshDashboard();
+  }
 });
 $("demoBtn").addEventListener("click", async () => {
   const response = await fetch("/api/demo", {method:"POST"});
   const result = await response.json();
+  eventSource = "All";
   $("uploadMessage").textContent = result.message;
   refreshDashboard();
+});
+$("realEventsBtn").addEventListener("click", async () => {
+  $("realEventsBtn").disabled = true;
+  $("uploadMessage").textContent = "Removing demo events…";
+  try {
+    const response = await fetch("/api/events/switch-to-real", {method:"POST"});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not switch event source.");
+    eventSource = "Uploaded";
+    $("uploadMessage").textContent = result.message;
+    await refreshDashboard();
+  } catch (error) {
+    $("uploadMessage").textContent = error.message;
+  } finally {
+    $("realEventsBtn").disabled = false;
+  }
 });
 refreshDashboard();
