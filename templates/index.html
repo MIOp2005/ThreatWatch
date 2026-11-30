@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ThreatWatch | SOC Dashboard</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=incident-details-2">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=live-monitor-1">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="{{ url_for('static', filename='script.js') }}?v=incident-details-2" defer></script>
 </head>
@@ -33,6 +33,18 @@
     <section class="content-grid">
       <article class="panel chart-panel"><div class="panel-heading"><div><h2>Severity distribution</h2><p>Breakdown of detected events</p></div><span class="panel-tag">CURRENT VIEW</span></div><div class="chart-wrap"><canvas id="severityChart"></canvas></div></article>
       <article class="panel chart-panel"><div class="panel-heading"><div><h2>Detection categories</h2><p>Events grouped by detection rule</p></div></div><div class="chart-wrap"><canvas id="typeChart"></canvas></div></article>
+    </section>
+
+    <section class="monitor-grid">
+      <article class="panel timeline-panel">
+        <div class="panel-heading"><div><h2>Attack timeline</h2><p>Detected activity in chronological order</p></div><span class="panel-tag">RECENT EVENTS</span></div>
+        <div class="timeline-chart-wrap"><canvas id="timelineChart"></canvas></div>
+        <p class="timeline-note">Severity scale: Low 1 · Medium 2 · High 3 · Critical 4</p>
+      </article>
+      <article class="panel live-feed-panel">
+        <div class="panel-heading"><div><h2>Live activity monitor</h2><p>Latest events received by ThreatWatch</p></div><span class="monitor-state"><i></i> AUTO-REFRESH 10S</span></div>
+        <div id="liveFeed" class="live-feed"><p class="empty">Waiting for events…</p></div>
+      </article>
     </section>
 
     <section class="panel ingest-panel" id="ingest">
