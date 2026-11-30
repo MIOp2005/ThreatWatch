@@ -30,6 +30,17 @@ def init_db():
         if "source" not in columns:
             conn.execute("ALTER TABLE events ADD COLUMN source TEXT NOT NULL DEFAULT 'Uploaded'")
 
+        # Older versions stored demo records without a source label. Reclassify
+        # the built-in sample log indicators so they cannot appear as real uploads.
+        conn.execute("""
+            UPDATE events SET source = 'Demo'
+            WHERE raw_log LIKE '%185.22.10.8%'
+               OR raw_log LIKE '%192.0.2.44%'
+               OR raw_log LIKE '%198.51.100.23%'
+               OR raw_log LIKE '%203.0.113.5%'
+               OR raw_log LIKE '%203.0.113.9%'
+        """)
+
 def add_event(event, source="Uploaded"):
     with connect() as conn:
         cur = conn.execute("""
@@ -59,7 +70,15 @@ def list_events(limit=100, source=None):
 
 def delete_demo_events():
     with connect() as conn:
-        cur = conn.execute("DELETE FROM events WHERE source = 'Demo'")
+        cur = conn.execute("""
+            DELETE FROM events
+            WHERE source = 'Demo'
+               OR raw_log LIKE '%185.22.10.8%'
+               OR raw_log LIKE '%192.0.2.44%'
+               OR raw_log LIKE '%198.51.100.23%'
+               OR raw_log LIKE '%203.0.113.5%'
+               OR raw_log LIKE '%203.0.113.9%'
+        """)
         return cur.rowcount
 
 def update_status(event_id, status):
