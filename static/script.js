@@ -35,6 +35,61 @@ function renderCharts(stats) {
   });
 }
 
+function showIncidentDetails(event) {
+  let modal = $("incidentDetailsModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "incidentDetailsModal";
+    modal.className = "incident-details-modal";
+    modal.innerHTML = `
+      <div class="incident-details-backdrop" data-close-details></div>
+      <section class="incident-details-card" role="dialog" aria-modal="true" aria-labelledby="incidentDetailsTitle">
+        <header class="incident-details-header">
+          <div><span class="incident-details-kicker">SECURITY INCIDENT</span><h2 id="incidentDetailsTitle">Incident details</h2><p id="incidentDetailsSubtitle"></p></div>
+          <button type="button" class="incident-details-close" aria-label="Close" data-close-details>×</button>
+        </header>
+        <div class="incident-details-fields" id="incidentDetailsFields"></div>
+        <section class="incident-details-section"><h3>Why this was detected</h3><p id="incidentDetailsContext"></p></section>
+        <section class="incident-details-section"><h3>Suggested analyst checks</h3><ul id="incidentDetailsChecks"></ul></section>
+        <section class="incident-details-section"><h3>Original log entry</h3><pre id="incidentDetailsRaw"></pre></section>
+      </section>`;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", click => {
+      if (click.target.closest("[data-close-details]")) modal.remove();
+    });
+    document.addEventListener("keydown", function closeOnEscape(keyEvent) {
+      if (keyEvent.key === "Escape" && document.getElementById("incidentDetailsModal")) {
+        document.getElementById("incidentDetailsModal").remove();
+        document.removeEventListener("keydown", closeOnEscape);
+      }
+    });
+  }
+
+  const checksByType = {
+    "Brute Force": ["Check whether the source IP is expected.", "Review for a successful login after the failed attempts.", "Verify MFA, rate limits and account-lockout protections."],
+    "Failed Login": ["Confirm whether the account and source IP are legitimate.", "Check for repeated failures or a later successful login.", "Escalate if a privileged account is being targeted."],
+    "SQL Injection": ["Inspect the requested endpoint and full request.", "Correlate with application and database logs to check for impact.", "Verify parameterized queries and input handling."],
+    "Path Traversal": ["Inspect the requested path and server response.", "Check whether sensitive files may have been accessed.", "Verify path normalization and file-access restrictions."],
+    "Scanner Activity": ["Determine whether the scan was authorized.", "Review nearby requests for additional probing.", "Apply monitoring or blocking controls if unauthorized."],
+    "Successful Login": ["Confirm the account, source IP and login time are expected.", "Correlate with preceding failed logins.", "Review for unusual device, location or access patterns."]
+  };
+  const checks = checksByType[event.event_type] || ["Review the original log entry and nearby events.", "Validate whether this activity is expected in your environment.", "Record findings and update the incident status."];
+  const fields = [
+    ["Event ID", "#" + event.id], ["Event type", event.event_type],
+    ["Severity", event.severity], ["Status", event.status],
+    ["Source IP", event.source_ip], ["Username", event.username || "Not available"],
+    ["Timestamp", event.timestamp], ["Source", event.source || "Uploaded"]
+  ];
+  $("incidentDetailsSubtitle").textContent = "Investigation context for event #" + event.id;
+  $("incidentDetailsFields").innerHTML = fields.map(([label,value]) =>
+    `<div class="incident-details-field"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+  ).join("");
+  $("incidentDetailsContext").textContent = event.description || "This event matched a configured detection rule.";
+  $("incidentDetailsChecks").innerHTML = checks.map(item => `<li>${escapeHtml(item)}</li>`).join("");
+  $("incidentDetailsRaw").textContent = event.raw_log || "Original log entry is not available.";
+  modal.classList.add("is-open");
+}
+
 function renderEvents(events) {
   const body = $("eventRows");
   if (!events.length) {
@@ -53,14 +108,17 @@ function renderEvents(events) {
       <td><select class="status-select" data-id="${event.id}" aria-label="Incident status">
         ${["Open","Investigating","Resolved"].map(s => `<option ${event.status===s?"selected":""}>${s}</option>`).join("")}
       </select></td>
-      <td><button class="btn btn-secondary details-btn" data-description="${escapeHtml(event.description)}">Details</button></td>
+      <td><button class="btn btn-secondary details-btn" data-id="${event.id}">Details</button></td>
     </tr>`;
   }).join("");
   body.querySelectorAll(".status-select").forEach(select => select.addEventListener("change", async () => {
     await fetch("/api/events/" + select.dataset.id, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({status: select.value}) });
     refreshDashboard();
   }));
-  body.querySelectorAll(".details-btn").forEach(button => button.addEventListener("click", () => alert(button.dataset.description)));
+  body.querySelectorAll(".details-btn").forEach(button => button.addEventListener("click", () => {
+    const event = events.find(item => String(item.id) === button.dataset.id);
+    if (event) showIncidentDetails(event);
+  }));
 }
 
 $("refreshBtn").addEventListener("click", refreshDashboard);
