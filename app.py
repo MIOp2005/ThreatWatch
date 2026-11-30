@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, render_template, request
 from pathlib import Path
-from database import init_db, add_event, list_events, update_status, dashboard_stats
+from database import init_db, add_event, list_events, update_status, dashboard_stats, delete_demo_events
 from log_parser import parse_line
 from detector import analyze_lines
 
@@ -22,7 +22,10 @@ def index():
 
 @app.get("/api/dashboard")
 def dashboard():
-    return jsonify({"stats": dashboard_stats(), "events": list_events()})
+    source = request.args.get("source")
+    if source not in {"Demo", "Uploaded"}:
+        source = None
+    return jsonify({"stats": dashboard_stats(source), "events": list_events(source=source)})
 
 @app.post("/api/upload")
 def upload_logs():
@@ -39,8 +42,8 @@ def upload_logs():
     parsed = [parse_line(line) for line in lines[:5000]]
     detected = analyze_lines(parsed)
     for event in detected:
-        add_event(event)
-    return jsonify({"message": f"Processed {len(lines[:5000])} lines; detected {len(detected)} events.", "detected": len(detected)})
+        add_event(event, source="Uploaded")
+    return jsonify({"message": f"Processed {len(lines[:5000])} lines; detected {len(detected)} real log events.", "detected": len(detected)})
 
 @app.post("/api/events/<int:event_id>")
 def change_event_status(event_id):
@@ -51,6 +54,15 @@ def change_event_status(event_id):
     if not update_status(event_id, status):
         return jsonify({"error": "Event not found."}), 404
     return jsonify({"success": True})
+
+@app.post("/api/events/switch-to-real")
+def switch_to_real_events():
+    removed = delete_demo_events()
+    return jsonify({
+        "success": True,
+        "removed": removed,
+        "message": f"Removed {removed} demo events. Showing events from uploaded log files only."
+    })
 
 @app.post("/api/demo")
 def demo_events():
@@ -67,7 +79,7 @@ def demo_events():
     ]
     detected = analyze_lines([parse_line(line) for line in sample])
     for event in detected:
-        add_event(event)
+        add_event(event, source="Demo")
     return jsonify({"message": f"Added {len(detected)} demonstration events."})
 
 @app.errorhandler(413)
