@@ -1,4 +1,4 @@
-let severityChart, typeChart;
+let severityChart, typeChart, timelineChart;
 let eventSource = "All";
 const $ = (id) => document.getElementById(id);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -15,6 +15,8 @@ async function refreshDashboard() {
   $("eventCount").textContent = data.events.length + " EVENTS";
   renderCharts(stats);
   renderEvents(data.events);
+  renderAttackTimeline(data.events);
+  renderLiveFeed(data.events);
 }
 
 function renderCharts(stats) {
@@ -33,6 +35,39 @@ function renderCharts(stats) {
     data: { labels, datasets: [{ label: "Events", data: labels.map(k => stats.types[k]), backgroundColor: "#5799f5", borderRadius: 4, maxBarThickness: 28 }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: "#8492ad", font: { size: 9 } }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: "#8492ad", precision: 0 }, grid: { color: "#24314a" } } } }
   });
+}
+
+function renderAttackTimeline(events) {
+  const recent = [...events].slice(0, 20).reverse();
+  const severityScore = {Low: 1, Medium: 2, High: 3, Critical: 4};
+  const labels = recent.map(event => {
+    const parsed = new Date(event.timestamp);
+    return Number.isNaN(parsed.getTime()) ? String(event.timestamp).slice(0, 16) : parsed.toLocaleString();
+  });
+  const values = recent.map(event => severityScore[event.severity] || 1);
+  if (timelineChart) timelineChart.destroy();
+  timelineChart = new Chart($("timelineChart"), {
+    type: "line",
+    data: {labels, datasets: [{label: "Severity level", data: values, borderColor: "#456b70", backgroundColor: "rgba(69,107,112,.14)", pointBackgroundColor: values.map(v => v === 4 ? "#a94d48" : v === 3 ? "#b8793f" : v === 2 ? "#b89b45" : "#557d72"), pointRadius: 4, tension: .25, fill: true}]},
+    options: {maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:context => "Severity: " + (["","Low","Medium","High","Critical"][context.parsed.y] || "Unknown")}}}, scales:{x:{ticks:{color:"#64716a",maxRotation:35,autoSkip:true,maxTicksLimit:6,font:{size:9}},grid:{display:false}},y:{min:0,max:4,ticks:{stepSize:1,color:"#64716a",callback:value => (["","Low","Medium","High","Critical"][value] || "")},grid:{color:"#d8d0ad"}}}}
+  });
+}
+
+function renderLiveFeed(events) {
+  const feed = $("liveFeed");
+  const recent = events.slice(0, 8);
+  if (!recent.length) {
+    feed.innerHTML = '<p class="empty">No events received yet. Upload a log file or load demo events.</p>';
+    return;
+  }
+  feed.innerHTML = recent.map(event => {
+    const severity = String(event.severity || "Low").toLowerCase();
+    return `<article class="feed-item">
+      <span class="feed-severity feed-${escapeHtml(severity)}"></span>
+      <div class="feed-copy"><strong>${escapeHtml(event.event_type)}</strong><span>${escapeHtml(event.source_ip)} · ${escapeHtml(event.timestamp)}</span></div>
+      <span class="feed-level">${escapeHtml(event.severity)}</span>
+    </article>`;
+  }).join("");
 }
 
 function showIncidentDetails(event) {
@@ -114,6 +149,7 @@ function renderEvents(events) {
   body.querySelectorAll(".status-select").forEach(select => select.addEventListener("change", async () => {
     await fetch("/api/events/" + select.dataset.id, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({status: select.value}) });
     refreshDashboard();
+setInterval(refreshDashboard, 10000);
   }));
   body.querySelectorAll(".details-btn").forEach(button => button.addEventListener("click", () => {
     const event = events.find(item => String(item.id) === button.dataset.id);
