@@ -1,0 +1,83 @@
+let severityChart, typeChart;
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+
+async function refreshDashboard() {
+  const response = await fetch("/api/dashboard");
+  const data = await response.json();
+  const stats = data.stats;
+  $("totalEvents").textContent = stats.total;
+  $("openIncidents").textContent = stats.open;
+  $("criticalAlerts").textContent = stats.critical;
+  $("highAlerts").textContent = stats.high;
+  $("eventCount").textContent = data.events.length + " EVENTS";
+  renderCharts(stats);
+  renderEvents(data.events);
+}
+
+function renderCharts(stats) {
+  const severityLabels = ["Critical", "High", "Medium", "Low"];
+  const severityValues = severityLabels.map(k => stats.severity[k] || 0);
+  if (severityChart) severityChart.destroy();
+  severityChart = new Chart($("severityChart"), {
+    type: "doughnut",
+    data: { labels: severityLabels, datasets: [{ data: severityValues, backgroundColor: ["#ff647c","#ff9a69","#f5c66c","#49cfc1"], borderWidth: 0, hoverOffset: 5 }] },
+    options: { maintainAspectRatio: false, cutout: "70%", plugins: { legend: { position: "right", labels: { color: "#aab8cf", usePointStyle: true, boxWidth: 7, padding: 16, font: { size: 10 } } } } }
+  });
+  const labels = Object.keys(stats.types);
+  if (typeChart) typeChart.destroy();
+  typeChart = new Chart($("typeChart"), {
+    type: "bar",
+    data: { labels, datasets: [{ label: "Events", data: labels.map(k => stats.types[k]), backgroundColor: "#5799f5", borderRadius: 4, maxBarThickness: 28 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: "#8492ad", font: { size: 9 } }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: "#8492ad", precision: 0 }, grid: { color: "#24314a" } } } }
+  });
+}
+
+function renderEvents(events) {
+  const body = $("eventRows");
+  if (!events.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">No events yet. Upload logs or load demo events.</td></tr>';
+    return;
+  }
+  body.innerHTML = events.map(event => {
+    const severityClass = "sev-" + event.severity.toLowerCase();
+    const time = escapeHtml(event.timestamp);
+    return `<tr>
+      <td title="${escapeHtml(event.description)}">${escapeHtml(event.event_type)}</td>
+      <td>${escapeHtml(event.source_ip)}</td>
+      <td>${time}</td>
+      <td><span class="severity ${severityClass}">${escapeHtml(event.severity)}</span></td>
+      <td><select class="status-select" data-id="${event.id}" aria-label="Incident status">
+        ${["Open","Investigating","Resolved"].map(s => `<option ${event.status===s?"selected":""}>${s}</option>`).join("")}
+      </select></td>
+      <td><button class="btn btn-secondary details-btn" data-description="${escapeHtml(event.description)}">Details</button></td>
+    </tr>`;
+  }).join("");
+  body.querySelectorAll(".status-select").forEach(select => select.addEventListener("change", async () => {
+    await fetch("/api/events/" + select.dataset.id, { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({status: select.value}) });
+    refreshDashboard();
+  }));
+  body.querySelectorAll(".details-btn").forEach(button => button.addEventListener("click", () => alert(button.dataset.description)));
+}
+
+$("refreshBtn").addEventListener("click", refreshDashboard);
+$("logFile").addEventListener("change", () => { $("fileName").textContent = $("logFile").files[0]?.name || "Choose a .txt or .log file"; });
+$("uploadForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const file = $("logFile").files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  $("uploadMessage").textContent = "Analyzing logs…";
+  const response = await fetch("/api/upload", {method:"POST", body:form});
+  const result = await response.json();
+  $("uploadMessage").textContent = result.message || result.error;
+  if (response.ok) { $("uploadForm").reset(); $("fileName").textContent = "Choose a .txt or .log file"; refreshDashboard(); }
+});
+$("demoBtn").addEventListener("click", async () => {
+  const response = await fetch("/api/demo", {method:"POST"});
+  const result = await response.json();
+  $("uploadMessage").textContent = result.message;
+  refreshDashboard();
+});
+refreshDashboard();
