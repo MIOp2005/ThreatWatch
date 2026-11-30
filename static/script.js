@@ -64,11 +64,6 @@ function renderEvents(events) {
 }
 
 $("refreshBtn").addEventListener("click", refreshDashboard);
-$("closeModal").addEventListener("click", closeIncidentDetails);
-$("modalBackdrop").addEventListener("click", closeIncidentDetails);
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !$("incidentModal").hidden) closeIncidentDetails();
-});
 $("logFile").addEventListener("change", () => { $("fileName").textContent = $("logFile").files[0]?.name || "Choose a .txt or .log file"; });
 $("uploadForm").addEventListener("submit", async event => {
   event.preventDefault();
