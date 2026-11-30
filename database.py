@@ -22,30 +22,45 @@ def init_db():
                 description TEXT NOT NULL,
                 raw_log TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'Open',
-                created_at TEXT NOT NULL
+                created_at TEXT NOT NULL,
+                source TEXT NOT NULL DEFAULT 'Uploaded'
             )
         """)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(events)")}
+        if "source" not in columns:
+            conn.execute("ALTER TABLE events ADD COLUMN source TEXT NOT NULL DEFAULT 'Uploaded'")
 
-def add_event(event):
+def add_event(event, source="Uploaded"):
     with connect() as conn:
         cur = conn.execute("""
             INSERT INTO events
             (timestamp, source_ip, username, event_type, severity,
-             description, raw_log, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'Open', ?)
+             description, raw_log, status, created_at, source)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'Open', ?, ?)
         """, (
             event["timestamp"], event["source_ip"], event.get("username"),
             event["event_type"], event["severity"], event["description"],
-            event["raw_log"], datetime.now(timezone.utc).isoformat()
+            event["raw_log"], datetime.now(timezone.utc).isoformat(), source
         ))
         return cur.lastrowid
 
-def list_events(limit=100):
+def list_events(limit=100, source=None):
     with connect() as conn:
-        rows = conn.execute(
-            "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)
-        ).fetchall()
+        if source in {"Demo", "Uploaded"}:
+            rows = conn.execute(
+                "SELECT * FROM events WHERE source = ? ORDER BY id DESC LIMIT ?",
+                (source, limit)
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
         return [dict(row) for row in rows]
+
+def delete_demo_events():
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM events WHERE source = 'Demo'")
+        return cur.rowcount
 
 def update_status(event_id, status):
     with connect() as conn:
@@ -55,23 +70,28 @@ def update_status(event_id, status):
         )
         return cur.rowcount > 0
 
-def dashboard_stats():
+def dashboard_stats(source=None):
     with connect() as conn:
-        total = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        where = " WHERE source = ?" if source in {"Demo", "Uploaded"} else ""
+        params = (source,) if where else ()
+        total = conn.execute("SELECT COUNT(*) FROM events" + where, params).fetchone()[0]
         open_count = conn.execute(
-            "SELECT COUNT(*) FROM events WHERE status != 'Resolved'"
+            "SELECT COUNT(*) FROM events" + where + (" AND" if where else " WHERE") + " status != 'Resolved'",
+            params
         ).fetchone()[0]
         critical = conn.execute(
-            "SELECT COUNT(*) FROM events WHERE severity = 'Critical'"
+            "SELECT COUNT(*) FROM events" + where + (" AND" if where else " WHERE") + " severity = 'Critical'",
+            params
         ).fetchone()[0]
         high = conn.execute(
-            "SELECT COUNT(*) FROM events WHERE severity = 'High'"
+            "SELECT COUNT(*) FROM events" + where + (" AND" if where else " WHERE") + " severity = 'High'",
+            params
         ).fetchone()[0]
         severity_rows = conn.execute(
-            "SELECT severity, COUNT(*) AS count FROM events GROUP BY severity"
+            "SELECT severity, COUNT(*) AS count FROM events" + where + " GROUP BY severity", params
         ).fetchall()
         type_rows = conn.execute(
-            "SELECT event_type, COUNT(*) AS count FROM events GROUP BY event_type"
+            "SELECT event_type, COUNT(*) AS count FROM events" + where + " GROUP BY event_type", params
         ).fetchall()
         return {
             "total": total,
